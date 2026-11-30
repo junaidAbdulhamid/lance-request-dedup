@@ -1,0 +1,148 @@
+{
+  "read_only": true,
+  "window_minutes": 20,
+  "counts": {
+    "suggest_link": 1,
+    "review": 3,
+    "distinct": 4,
+    "ignore": 1
+  },
+  "ignored_exact_replays": 1,
+  "events": [
+    {
+      "event_id": "call-01",
+      "occurred_at": "2026-11-30T14:01:00+00:00",
+      "channel": "call",
+      "decision": "distinct",
+      "anchor_event_id": null,
+      "reason": "No eligible cross-channel anchor.",
+      "request": {
+        "request_type": "housekeeping",
+        "item": "bath_towels",
+        "quantity": 2,
+        "destination": "guest_room",
+        "service_slot": "asap"
+      }
+    },
+    {
+      "event_id": "text-02",
+      "occurred_at": "2026-11-30T14:06:00+00:00",
+      "channel": "sms",
+      "decision": "suggest_link",
+      "anchor_event_id": "call-01",
+      "reason": "Explicit reference and exact stay/service match.",
+      "request": {
+        "request_type": "housekeeping",
+        "item": "bath_towels",
+        "quantity": 2,
+        "destination": "guest_room",
+        "service_slot": "asap"
+      }
+    },
+    {
+      "event_id": "text-03",
+      "occurred_at": "2026-11-30T14:08:00+00:00",
+      "channel": "sms",
+      "decision": "distinct",
+      "anchor_event_id": null,
+      "reason": "Guest explicitly requested additional service.",
+      "request": {
+        "request_type": "housekeeping",
+        "item": "bath_towels",
+        "quantity": 2,
+        "destination": "guest_room",
+        "service_slot": "asap"
+      }
+    },
+    {
+      "event_id": "text-04",
+      "occurred_at": "2026-11-30T14:09:00+00:00",
+      "channel": "sms",
+      "decision": "distinct",
+      "anchor_event_id": null,
+      "reason": "No eligible cross-channel anchor.",
+      "request": {
+        "request_type": "housekeeping",
+        "item": "water_bottles",
+        "quantity": 2,
+        "destination": "guest_room",
+        "service_slot": "asap"
+      }
+    },
+    {
+      "event_id": "call-05",
+      "occurred_at": "2026-11-30T14:10:00+00:00",
+      "channel": "call",
+      "decision": "review",
+      "anchor_event_id": null,
+      "reason": "Multiple open matches; staff must select an anchor.",
+      "request": {
+        "request_type": "housekeeping",
+        "item": "bath_towels",
+        "quantity": 2,
+        "destination": "guest_room",
+        "service_slot": "asap"
+      }
+    },
+    {
+      "event_id": "text-06",
+      "occurred_at": "2026-11-30T14:11:00+00:00",
+      "channel": "sms",
+      "decision": "ignore",
+      "anchor_event_id": null,
+      "reason": "Lifecycle event; not a new request.",
+      "request": {
+        "request_type": "housekeeping",
+        "item": "bath_towels",
+        "quantity": 2,
+        "destination": "guest_room",
+        "service_slot": "asap"
+      }
+    },
+    {
+      "event_id": "text-07",
+      "occurred_at": "2026-11-30T14:12:00+00:00",
+      "channel": "sms",
+      "decision": "review",
+      "anchor_event_id": null,
+      "reason": "Reference is missing, closed, outside the window, or inconsistent.",
+      "request": {
+        "request_type": "housekeeping",
+        "item": "bath_towels",
+        "quantity": 2,
+        "destination": "guest_room",
+        "service_slot": "asap"
+      }
+    },
+    {
+      "event_id": "text-08",
+      "occurred_at": "2026-11-30T14:13:00+00:00",
+      "channel": "sms",
+      "decision": "distinct",
+      "anchor_event_id": null,
+      "reason": "No eligible cross-channel anchor.",
+      "request": {
+        "request_type": "housekeeping",
+        "item": "bath_towels",
+        "quantity": 2,
+        "destination": "guest_room",
+        "service_slot": "asap"
+      }
+    },
+    {
+      "event_id": "call-09",
+      "occurred_at": "2026-11-30T14:14:00+00:00",
+      "channel": "call",
+      "decision": "review",
+      "anchor_event_id": null,
+      "reason": "Follow-up lacks a unique earlier open match.",
+      "request": {
+        "request_type": "housekeeping",
+        "item": "bath_towels",
+        "quantity": 2,
+        "destination": "guest_room",
+        "service_slot": "asap"
+      }
+    }
+  ]
+}
