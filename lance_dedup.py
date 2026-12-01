@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import argparse
 from collections import defaultdict
-from datetime import datetime
+from datetime import datetime, timezone
 import html
 import json
 from pathlib import Path
@@ -21,15 +21,23 @@ OPTIONAL = {'references_event_id', 'message'}
 def token(value):
     if not isinstance(value, str) or not value.strip() or len(value) > 120:
         raise ValueError('expected a nonempty string of at most 120 characters')
-    return value.strip()
+    value = value.strip()
+    try:
+        value.encode('utf-8')
+    except UnicodeEncodeError as exc:
+        raise ValueError('expected valid Unicode text') from exc
+    return value
 
 def parse_time(value):
     value = token(value)
     if not re.fullmatch(r'[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,6})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])', value):
         raise ValueError('occurred_at must be an ISO datetime with seconds and timezone')
+    # Python 3.10 accepts only 3 or 6 fractional digits in fromisoformat.
+    value = re.sub(r'\.([0-9]{1,6})(?=Z|[+-])',
+                   lambda match: '.' + match.group(1).ljust(6, '0'), value)
     try:
-        return datetime.fromisoformat(value.replace('Z', '+00:00'))
-    except ValueError as exc:
+        return datetime.fromisoformat(value.replace('Z', '+00:00')).astimezone(timezone.utc)
+    except (ValueError, OverflowError) as exc:
         raise ValueError('invalid occurred_at') from exc
 
 def normalize(raw):
@@ -52,6 +60,10 @@ def normalize(raw):
         message = raw['message']
         if not isinstance(message, str) or len(message) > 400:
             raise ValueError('message must be text up to 400 characters')
+        try:
+            message.encode('utf-8')
+        except UnicodeEncodeError as exc:
+            raise ValueError('message must be valid Unicode text') from exc
         result['message'] = message
     return result
 
@@ -82,6 +94,16 @@ def preview(events, window_minutes=20):
     def sort_key(e):
         return e['occurred_at'], e['action'] not in {'cancellation', 'confirmation'}, e['event_id']
 
+    # Index potential anchors before evaluation so an arbitrary event-ID sort
+    # cannot hide a simultaneous competing request from a follow-up.
+    simultaneous_anchors = defaultdict(set)
+    for event in normalized.values():
+        if event['state'] == 'open' and (
+            event['action'] == 'additional'
+            or (event['action'] == 'request' and 'references_event_id' not in event)
+        ):
+            simultaneous_anchors[matching_key(event), event['occurred_at']].add(event['event_id'])
+
     active = defaultdict(list)
     anchor_ids = set()
     unbound_terminal_times = set()
@@ -98,7 +120,8 @@ def preview(events, window_minutes=20):
                     (e['occurred_at'] - candidate['occurred_at']).total_seconds() <= 60 * window_minutes)
         open_matches = [a for a in active[k] if usable(a)]
         eligible = [a for a in open_matches if a['channel'] != e['channel']]
-        same_timestamp = any(a['occurred_at'] == e['occurred_at'] for a in active[k])
+        peers = simultaneous_anchors.get((k, e['occurred_at']), ())
+        same_timestamp = len(peers) > (eid in peers)
         target = seen.get(ref)
         status, reason, anchor = 'distinct', 'No eligible cross-channel anchor.', None
 
@@ -173,7 +196,10 @@ def main(argv=None):
     p.add_argument('--html', type=Path, help='Write a standalone HTML report')
     args = p.parse_args(argv)
     try:
-        if args.html and args.html.resolve() == args.events.resolve():
+        if args.html and (
+            args.html.resolve() == args.events.resolve()
+            or (args.html.exists() and args.html.samefile(args.events))
+        ):
             raise ValueError('HTML output may not overwrite the input')
         if args.events.stat().st_size > 5_000_000:
             raise ValueError('input exceeds 5 MB')

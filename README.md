@@ -36,7 +36,7 @@ Supply a JSON array of normalized records; see [the fixture](demo-events.json) f
 
 - A suggestion requires an earlier open request on the other channel within the time window, exact matching fields, and either an explicit valid event reference or a classified follow-up with a unique possible anchor across both channels.
 - Plain lookalikes are sent to review rather than linked automatically. Valid terminal events close their named anchor. An unbound terminal event with matching earlier or simultaneous requests makes those anchors ineligible rather than guessing which was closed.
-- Inputs are sorted by timestamp; equal timestamps do not establish which event happened first. Identical replays don't count twice; conflicting payloads for one ID fail fast.
+- Inputs are sorted by timestamp and reported in UTC; equal timestamps never establish which event happened first. A simultaneous competing request sends an unreferenced follow-up to review regardless of event ID order. Identical replays don't count twice; conflicting payloads for one ID fail fast.
 - This prototype accepts post-classification data. It does not transcribe calls, infer intent from messages, resolve chat identity, model hotel operations beyond the included events, or change a work order.
 
 The lookback is 1–120 minutes (default 20), input limit is 5 MB / 5,000 records, and exit status is 2 for invalid input or file errors. A successful preview exits 0 regardless of the recommendations.

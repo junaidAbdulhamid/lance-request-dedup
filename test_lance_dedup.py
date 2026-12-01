@@ -1,4 +1,5 @@
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -67,6 +68,53 @@ class PreviewTests(unittest.TestCase):
     def test_equal_timestamp_is_review(self):
         self.assertEqual(self.decision([event('first', 0), event('second', 0, channel='sms',
                                        action='follow_up')])['decision'], 'review')
+    def test_simultaneous_competitor_is_visible_regardless_of_id_order(self):
+        first = event('first', 0)
+        for competing_id in ('aaa', 'zzz'):
+            ambiguous = event(competing_id, 2, action='additional')
+            second = event('second', 2, channel='sms', action='follow_up')
+            self.assertEqual(self.decision([second, first, ambiguous])['decision'], 'review')
+            second['references_event_id'] = 'first'
+            self.assertEqual(self.decision([second, first, ambiguous])['anchor_event_id'], 'first')
+
+    def test_two_simultaneous_plain_requests_are_both_reviewed(self):
+        report = preview([event('first', 0), event('second', 0, channel='sms')])
+        self.assertEqual([r['decision'] for r in report['events']], ['review', 'review'])
+
+    def test_equal_instant_replays_produce_stable_utc_report(self):
+        first = event('first', 0)
+        same_event = dict(first, occurred_at='2026-11-30T13:00:00+01:00')
+        report = preview([first, same_event])
+        self.assertEqual(report, preview([same_event, first]))
+        self.assertEqual(report['ignored_exact_replays'], 1)
+        self.assertEqual(report['events'][0]['occurred_at'], '2026-11-30T12:00:00+00:00')
+        with self.assertRaisesRegex(ValueError, 'invalid occurred_at'):
+            parse_time('0001-01-01T00:00:00+01:00')
+
+    def test_invalid_unicode_fails_before_writing_cli_output(self):
+        with TemporaryDirectory() as tmp:
+            source = Path(tmp) / 'events.json'
+            dest = Path(tmp) / 'demo.html'
+            source.write_text(json.dumps([event('first', 0, item=chr(0xD800))]), encoding='utf-8')
+            result = subprocess.run([sys.executable, str(DIR / 'lance_dedup.py'), str(source),
+                                     '--html', str(dest)], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 2)
+            self.assertIn('valid Unicode', result.stderr)
+            self.assertFalse(dest.exists())
+
+    def test_cli_does_not_replace_input_through_hard_link(self):
+        with TemporaryDirectory() as tmp:
+            source = Path(tmp) / 'events.json'
+            dest = Path(tmp) / 'demo.html'
+            original = json.dumps([event('first', 0)])
+            source.write_text(original, encoding='utf-8')
+            os.link(source, dest)
+            result = subprocess.run([sys.executable, str(DIR / 'lance_dedup.py'), str(source),
+                                     '--html', str(dest)], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 2)
+            self.assertIn('may not overwrite', result.stderr)
+            self.assertEqual(source.read_text(encoding='utf-8'), original)
+
     def test_window_inclusive(self):
         first = event('first', 0)
         for minute, expected in [(20, 'suggest_link'), (21, 'review')]:
@@ -75,6 +123,13 @@ class PreviewTests(unittest.TestCase):
     def test_conflicting_replay_fails(self):
         with self.assertRaisesRegex(ValueError, 'conflicting records'):
             preview([event('first', 0), event('first', 1)])
+    def test_iso_fraction_lengths(self):
+        for digits in ('1', '12', '123', '1234', '12345', '123456'):
+            for offset in ('Z', '+00:00', '-07:30'):
+                with self.subTest(digits=digits, offset=offset):
+                    parsed = parse_time(f'2026-11-30T12:01:00.{digits}{offset}')
+                    self.assertEqual(parsed.microsecond, int(digits.ljust(6, '0')))
+
     def test_bad_timestamp_and_types(self):
         for bad in ['2026-11-30T12:01:00', '2026-11-30T12:01:00+00:99', '2026-11-31T12:01:00Z']:
             with self.subTest(bad=bad), self.assertRaises(ValueError):
